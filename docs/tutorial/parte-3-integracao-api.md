@@ -21,6 +21,8 @@ Pré-requisitos:
 
 > O tutorial da API já foi feito em outro material. Aqui a API é tratada como **serviço pronto**: leia o Swagger, use os campos documentados e não crie endpoints novos.
 
+> **Banco de dados da API:** a configuração não tem senha padrão. O MySQL do laboratório costuma usar `root` sem senha, então o fallback deve ser vazio: `password: ${DB_PASSWORD:}`. Se o seu MySQL tiver senha, inicie a API com `DB_PASSWORD='sua-senha'` ou `--spring.datasource.password=sua-senha`. A configuração completa está na [Parte 1](parte-1-interface-estatica.md#banco-de-dados-da-api).
+
 ## Passo 1 — contrato consumido pela aplicação
 
 | Método e caminho | Uso na aplicação web | Corpo / parâmetros | Resposta importante |
