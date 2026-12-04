@@ -8,11 +8,224 @@ Construir as **seis telas** da aplicação apenas com HTML, CSS e JavaScript de 
 
 - não existe controller Spring;
 - não existe chamada à API;
-- não existe banco de dados;
+- o frontend não acessa banco de dados;
 - os dados são texto fixo escrito no próprio HTML;
 - nenhum atributo `th:` aparece nos arquivos.
 
 O resultado é um protótipo navegável. Ele servirá de matéria-prima para a Parte 2, onde o mesmo markup será adaptado para Thymeleaf.
+
+> A API é um projeto separado e pode usar JPA/MySQL. O frontend deste repositório consome a API por HTTP e **não** deve receber dependências de banco sem necessidade.
+
+## Passo 0 — Criação do projeto e dependências
+
+Antes de criar HTML e CSS, o projeto Spring Boot precisa existir com todas as dependências usadas no percurso. Há dois projetos possíveis:
+
+1. **Frontend** (este repositório): Spring MVC + Thymeleaf + Security + WebJars.
+2. **API** (material separado): Spring MVC + JPA + MySQL + Flyway + Security/JWT + Swagger.
+
+Se você já recebeu a API compilada, crie apenas o frontend e pule para a seção “Dependências do frontend”. Se for executar a API a partir do código, crie também o projeto da API ou use o projeto que você desenvolveu no tutorial anterior.
+
+### Configuração no Spring Initializr
+
+Use <https://start.spring.io> com:
+
+| Campo | Valor |
+|---|---|
+| Project | Gradle — Groovy |
+| Language | Java |
+| Spring Boot | `4.1.1` |
+| Group | `br.com.e24dev` |
+| Artifact | `caixa-sugestoes-web-etec` |
+| Name | `caixa-sugestoes-web-etec` |
+| Packaging | Jar |
+| Java | `17` |
+
+Depois de gerar o ZIP, abra a pasta no IntelliJ e confirme que o wrapper Gradle veio junto (`gradlew`, `gradlew.bat` e `gradle/wrapper/`).
+
+### Dependências do frontend
+
+Estas são exatamente as dependências do `build.gradle` deste repositório:
+
+| Dependência | Coordenada Gradle | Para que serve |
+|---|---|---|
+| Spring Web MVC | `org.springframework.boot:spring-boot-starter-webmvc` | controllers, rotas e `RestClient` |
+| Thymeleaf | `org.springframework.boot:spring-boot-starter-thymeleaf` | templates processadas no servidor |
+| Validation | `org.springframework.boot:spring-boot-starter-validation` | `@Valid`, `@NotBlank`, `th:errors` |
+| Spring Security | `org.springframework.boot:spring-boot-starter-security` | proteção de `/admin/**` e CSRF |
+| Bootstrap | `org.webjars:bootstrap:5.3.3` | CSS e JavaScript do layout |
+| Bootstrap Icons | `org.webjars.npm:bootstrap-icons:1.11.3` | ícones `bi-...` |
+| Testes MVC | `org.springframework.boot:spring-boot-starter-webmvc-test` | testes de controllers |
+| Testes Security | `org.springframework.security:spring-security-test` | testes de autenticação |
+| JUnit Launcher | `org.junit.platform:junit-platform-launcher` | execução dos testes |
+
+Substitua o `build.gradle` por:
+
+```gradle
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.1'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'br.com.e24dev'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.webjars:bootstrap:5.3.3'
+    implementation 'org.webjars.npm:bootstrap-icons:1.11.3'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+```
+
+> No Spring Boot 4, o starter de MVC chama-se `spring-boot-starter-webmvc`. Se o Initializr gerar `spring-boot-starter-web`, mantenha a coordenada que o projeto realmente usa e confira a compilação.
+
+O frontend **não** precisa de `spring-boot-starter-data-jpa`, `mysql-connector-j` nem `flyway`: ele nunca acessa o banco. Quem fala com o MySQL é a API.
+
+### Dependências da API
+
+Se você for criar ou recompilar a API, estas são as dependências do projeto da API usado neste percurso:
+
+| Dependência | Coordenada Gradle | Para que serve |
+|---|---|---|
+| Spring Web MVC | `org.springframework.boot:spring-boot-starter-webmvc` | endpoints REST |
+| Validation | `org.springframework.boot:spring-boot-starter-validation` | validação dos DTOs |
+| Spring Security | `org.springframework.boot:spring-boot-starter-security` | autenticação e autorização |
+| OAuth2 Resource Server | `org.springframework.boot:spring-boot-starter-oauth2-resource-server` | validação do JWT Bearer |
+| Spring Data JPA | `org.springframework.boot:spring-boot-starter-data-jpa` | entidades e repositórios |
+| Flyway | `org.springframework.boot:spring-boot-starter-flyway` | migrations do banco |
+| Flyway MySQL | `org.flywaydb:flyway-mysql` | suporte do Flyway ao MySQL |
+| MySQL Driver | `com.mysql:mysql-connector-j` (`runtimeOnly`) | conexão JDBC com MySQL |
+| Springdoc OpenAPI | `org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1` | Swagger UI e `/v3/api-docs` |
+| Testes MVC | `org.springframework.boot:spring-boot-starter-webmvc-test` | testes dos endpoints |
+| Testes Security | `org.springframework.security:spring-security-test` | testes de autenticação |
+| JUnit Launcher | `org.junit.platform:junit-platform-launcher` | execução dos testes |
+
+Exemplo de `build.gradle` da API:
+
+```gradle
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.1'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'br.com.e24dev'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.flywaydb:flyway-mysql'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
+
+    runtimeOnly 'com.mysql:mysql-connector-j'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+```
+
+> Se o professor optar por um **único projeto** contendo frontend e API, use a união das duas listas de `dependencies`, mantendo apenas uma declaração de cada starter. Para este repositório, o padrão é manter os dois projetos separados.
+
+### Banco de dados da API
+
+A API usa MySQL, mas **não deve ter senha padrão no código**. No laboratório, o usuário `root` normalmente está sem senha. A configuração deve deixar o fallback vazio:
+
+```yaml
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:suggestions}}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+```
+
+Repare em `password: ${DB_PASSWORD:}`: depois dos dois-pontos não existe valor. Se `DB_PASSWORD` não for definida, a senha fica vazia — exatamente o caso do `root` sem senha. **Não use** uma senha fixa como fallback no arquivo de configuração.
+
+Para executar a API compilada:
+
+```bash
+# MySQL root sem senha (padrão do laboratório)
+java -jar caixa-sugestoes-api.jar --spring.datasource.password=
+
+# MySQL root com senha
+java -jar caixa-sugestoes-api.jar --spring.datasource.password=sua-senha
+
+# Usando variável de ambiente
+DB_PASSWORD= java -jar caixa-sugestoes-api.jar
+DB_PASSWORD='sua-senha' java -jar caixa-sugestoes-api.jar
+```
+
+No Windows PowerShell:
+
+```powershell
+java -jar caixa-sugestoes-api.jar --spring.datasource.password=
+
+# ou
+$env:DB_PASSWORD = ''
+java -jar caixa-sugestoes-api.jar
+```
+
+Se o banco usar outro usuário ou schema, ajuste `DB_USERNAME` e `DB_NAME`. O frontend não recebe essas variáveis: ele só conhece `API_BASE_URL`.
+
+### Verificação da criação
+
+Antes de seguir para o HTML:
+
+```bash
+./gradlew build
+```
+
+O build precisa terminar com `BUILD SUCCESSFUL`. Se houver erro de dependência, confira se o repositório `mavenCentral()` está declarado e se as coordenadas foram copiadas sem espaços extras.
 
 ## Convenção de pastas
 
@@ -832,7 +1045,7 @@ A mensagem de erro está fixa no HTML. Na Parte 2 ela passa a existir somente qu
 
 ## Checkpoint da Parte 1
 
-1. Com a aplicação parada, confira que não há arquivos Java novos.
+1. Com a aplicação parada, confira que não há controllers novos: além da classe `CaixaWebApplication` gerada pelo Initializr, esta etapa não cria classes Java.
 2. Execute `./gradlew bootRun` (Windows: `.\gradlew.bat bootRun`).
 3. Acesse `http://localhost:8081/prototipo/index.html`.
 4. Navegue pelas seis telas pelos links do navbar, dos cartões e do painel.
